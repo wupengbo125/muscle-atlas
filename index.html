@@ -882,12 +882,21 @@ Object.assign(videoLibrary,yaoVideos);
 const favoritesKey='muscle-atlas-video-favorites-v1';
 let favoriteVideos=new Set();
 const favoritesEndpoint = localVideoOrigin + '/api/favorites';
+function readLocalFavorites(){try{const v=JSON.parse(localStorage.getItem(favoritesKey)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch(e){return []}}
+function writeLocalFavorites(ids){try{localStorage.setItem(favoritesKey,JSON.stringify(ids))}catch(e){}}
 async function requestFavorites(change){
- const options = {cache:'no-store', signal:AbortSignal.timeout(6000)};
- if(change){options.method='POST';options.headers={'Content-Type':'application/json','X-Atlas-Request':'favorites'};options.body=JSON.stringify(change)}
- const response = await fetch(favoritesEndpoint, options);
- if(!response.ok)throw new Error('收藏文件读写失败');
- return response.json();
+ try{
+  const options = {cache:'no-store', signal:AbortSignal.timeout(6000)};
+  if(change){options.method='POST';options.headers={'Content-Type':'application/json','X-Atlas-Request':'favorites'};options.body=JSON.stringify(change)}
+  const response = await fetch(favoritesEndpoint, options);
+  if(!response.ok)throw new Error('收藏文件读写失败');
+  return response.json();
+ }catch(err){
+  // 静态托管（无本地服务）时回退到浏览器本地收藏
+  let saved=readLocalFavorites();
+  if(change){const set=new Set(saved);for(const id of change.ids){if(change.saved)set.add(id);else set.delete(id)}saved=[...set];writeLocalFavorites(saved)}
+  return saved;
+ }
 }
 function syncFavoriteButtons(){
  dialog.querySelectorAll('[data-favorite]').forEach(button=>{
